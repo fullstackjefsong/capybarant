@@ -3,6 +3,7 @@ import { Crosshair } from './crosshair';
 export interface HudState {
   hp: number;
   ammo: string;
+  cash: number;
   weapon: string;
   slot: number;
   reloading: boolean;
@@ -37,7 +38,7 @@ export class Hud {
   private xh = new Crosshair();
   private hp = h('hp');
   private ammo = h('ammo');
-  private slots = h('slots', ['Beans', 'Pumpkin', 'Eggplant'].map((n, i) => `<div><b>${i + 1}</b>${n}</div>`).join(''));
+  private slots = h('slots', ['Nunchucks', 'Firecrackers', 'Fists'].map((n, i) => `<div><b>${i + 1}</b>${n}</div>`).join(''));
   private timer = h('timer');
   private score = h('score');
   private fps = h('fps');
@@ -47,10 +48,12 @@ export class Hud {
   private vignette = h('vignette');
   private dead = h('dead');
   private board = h('board');
+  private sub = h('sub');
+  private subT = 0;
   private bannerT = 0;
 
   constructor() {
-    this.root.append(this.vignette, this.xh.el, this.hit, this.hp, this.ammo, this.slots, this.timer, this.score, this.fps, this.feed, this.banner, this.dead, this.board);
+    this.root.append(this.vignette, this.xh.el, this.hit, this.hp, this.ammo, this.slots, this.timer, this.score, this.fps, this.feed, this.banner, this.dead, this.board, this.sub);
     document.body.appendChild(this.root);
     this.show(false);
   }
@@ -61,7 +64,7 @@ export class Hud {
 
   update(s: HudState, dt: number) {
     this.xh.draw(s.xh, s.moveErr, s.fireErr);
-    this.xh.el.style.opacity = s.weapon === 'Eggplant' ? '0.5' : '1';
+    this.xh.el.style.opacity = s.weapon === 'Fists' ? '0.5' : '1';
     this.root.classList.toggle('ads', s.ads);
     this.hp.innerHTML = `<b>${Math.ceil(s.hp)}</b><i style="width:${(s.hp / 150) * 100}%"></i>`;
     this.hp.classList.toggle('low', s.hp < 50);
@@ -70,9 +73,17 @@ export class Hud {
     const secs = Math.ceil(s.time ?? 0);
     this.timer.textContent = s.time === null ? '∞' : `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`;
     this.timer.classList.toggle('low', s.time !== null && s.time < 10);
-    this.score.innerHTML = `<b>${s.kills}</b> K &nbsp; <b>${s.deaths}</b> D${s.streak > 1 ? ` &nbsp; <em>${s.streak} STREAK</em>` : ''}`;
+    this.score.innerHTML = `<b>${s.kills}</b> K &nbsp; <b>${s.deaths}</b> D &nbsp; <span class="cash">$${s.cash}</span>${s.streak > 1 ? ` &nbsp; <em>${s.streak} STREAK</em>` : ''}`;
     this.fps.textContent = s.fps === null ? '' : `${s.fps} FPS`;
     if ((this.bannerT -= dt) <= 0) this.banner.classList.remove('on');
+    if ((this.subT -= dt) <= 0) this.sub.classList.remove('on');
+  }
+
+  /** Movie-style subtitle for thug trash talk. */
+  say(name: string, line: string) {
+    this.sub.innerHTML = `<b>${name}:</b> “${line}”`;
+    this.sub.classList.add('on');
+    this.subT = 2.8;
   }
 
   kill(text: string, tag: string) {
@@ -109,7 +120,7 @@ export class Hud {
     this.board.style.display = rows ? 'block' : 'none';
     if (!rows) return;
     rows.sort((a, b) => b.k - a.k || a.d - b.d);
-    this.board.innerHTML = `<table><tr><th>AGENT</th><th>K</th><th>D</th></tr>${rows
+    this.board.innerHTML = `<table><tr><th>FIGHTER</th><th>K</th><th>D</th></tr>${rows
       .map((r) => `<tr class="${r.me ? 'me' : ''}"><td>${r.name}</td><td>${r.k}</td><td>${r.d}</td></tr>`)
       .join('')}</table>`;
   }

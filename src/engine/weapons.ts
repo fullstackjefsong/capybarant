@@ -18,7 +18,7 @@ export interface ShotResult {
   damage: number;
   weapon: string;
   knife?: 'light' | 'heavy';
-  /** Additional capybara caught in the same pumpkin blast (doesn't count as another shot fired). */
+  /** Additional thug caught in the same firecracker blast (doesn't count as another shot fired). */
   extra?: boolean;
 }
 
@@ -42,32 +42,39 @@ interface GunSpec {
   alt: 'zoom' | 'burst' | 'none';
   /** Area damage: linear falloff from max (at the hit) to min at r metres. */
   splash?: { r: number; max: number; min: number };
+  /** Nunchucks: the viewmodel whips forward on every strike. */
+  flail?: boolean;
   pitch: number;
   model: Part[];
 }
 
-const BEANS: GunSpec = {
-  name: 'Bean Blaster', auto: true, rate: 9.75, mag: 25, reload: 2.5, equip: 1, run: 5.4,
-  dmg: { head: 150, body: 40, legs: 30 },
-  pattern: [0, 0.25, 0.5, 0.7, 0.85, 0.9, 0.85, 0.7, 0.5, 0.35, 0.25], maxPitch: 6.5, base: 0, alt: 'zoom', pitch: 1,
+const SKIN = 0xe0ac69;
+// Every viewmodel shows the hero's yellow sleeve with its black stripe.
+const SLEEVE: Part[] = [
+  [0.075, 0.08, 0.1, 0, -0.005, 0.07, SKIN], [0.1, 0.1, 0.36, 0.01, -0.03, 0.3, 0xffd400], [0.02, 0.102, 0.36, 0.055, -0.03, 0.3, 0x111111],
+];
+
+const NUNCHUCKS: GunSpec = {
+  name: 'Nunchucks', auto: true, rate: 8, mag: 24, reload: 2, equip: 0.9, run: 5.6,
+  dmg: { head: 150, body: 40, legs: 30 }, flail: true,
+  pattern: [0, 0.2, 0.4, 0.55, 0.65, 0.7, 0.65, 0.55, 0.4, 0.3, 0.2], maxPitch: 5, base: 0, alt: 'zoom', pitch: 1,
   model: [
-    [0.07, 0.09, 0.42, 0, 0, 0, 0x5cbf60], [0.04, 0.04, 0.22, 0, 0.012, -0.3, 0x2e7d32],
-    [0.045, 0.12, 0.07, 0, -0.09, -0.04, 0x8d5a2b], [0.05, 0.1, 0.06, 0, -0.07, 0.15, 0x6d4c41],
-    [0.09, 0.08, 0.12, 0, 0.08, 0.02, 0x9b2d30], [0.035, 0.03, 0.045, 0.015, 0.13, 0.03, 0x7cb342],
+    [0.035, 0.035, 0.26, 0, 0, 0, 0x1a1a1a], [0.035, 0.035, 0.26, 0, 0.012, -0.3, 0x2a2a2a],
+    [0.012, 0.012, 0.05, 0, 0.006, -0.155, 0xaaaaaa], [0.04, 0.04, 0.02, 0, 0, -0.12, 0xffc83d], [0.04, 0.04, 0.02, 0, 0.012, -0.18, 0xffc83d],
+    ...SLEEVE,
   ],
 };
 
-const PUMPKIN: GunSpec = {
-  name: 'Pumpkin Cannon', auto: false, rate: 1.3, mag: 3, reload: 2.3, equip: 0.9, run: 5.2,
+const FIRECRACKERS: GunSpec = {
+  name: 'Firecrackers', auto: false, rate: 1.3, mag: 3, reload: 2.3, equip: 0.9, run: 5.4,
   dmg: { head: 0, body: 0, legs: 0 }, splash: { r: 4.5, max: 160, min: 35 },
   pattern: [2.5], maxPitch: 5, base: 0.6, alt: 'none', pitch: 0.6,
   model: [
-    [0.11, 0.11, 0.34, 0, 0, 0, 0x3e2723], [0.13, 0.13, 0.06, 0, 0, -0.19, 0x5d4037],
-    [0.045, 0.12, 0.06, 0, -0.1, 0.03, 0x2b2f36], [0.15, 0.13, 0.15, 0, 0.01, -0.27, 0xff8a1f],
-    [0.02, 0.05, 0.02, 0, 0.1, -0.27, 0x4e7d2e],
+    [0.11, 0.14, 0.11, 0, 0.02, -0.04, 0xd7141a], [0.015, 0.015, 0.08, 0, 0.1, -0.1, 0x3a2a1a],
+    [0.115, 0.03, 0.115, 0, 0.04, -0.04, 0xffc83d], [0.04, 0.17, 0.04, 0.06, 0.02, -0.08, 0xb01015], [0.04, 0.15, 0.04, -0.06, 0.01, -0.06, 0xb01015],
+    ...SLEEVE,
   ],
 };
-
 const DEG = Math.PI / 180;
 const CAMERA_KICK = 0.4;
 const HOME = new THREE.Vector3(0.2, -0.19, -0.5);
@@ -190,6 +197,7 @@ class Gun {
     this.vm.position.y -= dip;
     this.vm.position.z += this.vmKick * 0.05 * (1 - this.adsT * 0.6);
     this.vm.rotation.x = this.vmKick * 0.08 + dip * 2;
+    if (s.flail) this.model.rotation.x = -Math.sin(this.vmKick * Math.PI) * 1.3;
     this.flash.visible = this.sinceShot < 0.035;
     if (this.flash.visible) this.flash.rotation.z = Math.random() * Math.PI;
     return shots;
@@ -221,15 +229,15 @@ class Gun {
     this.ammo--;
     this.vmKick = 1;
     if (this.spec.splash) {
-      sfx.launch();
+      sfx.toss();
       // Detonate just short of the surface so the blast's line-of-sight checks start in open air.
       const at = hit ? end.addScaledVector(dir, -0.3) : end;
-      this.pending.push({ t: this.fx.projectile(from, at, 'pumpkin'), at });
+      this.pending.push({ t: this.fx.projectile(from, at, 'firecracker'), at });
       return [];
     }
-    sfx.shot(this.spec.pitch);
-    this.fx.projectile(from, end, 'bean');
-    this.fx.tracer(from, end, 0xfff2a8, 0.04);
+    sfx.chuck(this.shotIndex === 1);
+    this.fx.projectile(from, end, 'chi');
+    this.fx.tracer(from, end, 0xffd23f, 0.04);
 
     const h = hit?.object.userData as Partial<Hittable> | undefined;
     if (h?.hitPart !== undefined && h.ownerId !== undefined) {
@@ -240,7 +248,7 @@ class Gun {
     return [{ ownerId: null, part: null, damage: 0, weapon: this.spec.name }];
   }
 
-  /** Detonates landed pumpkins: falloff damage to every capybara in radius that isn't behind a wall. */
+  /** Detonates landed firecrackers: falloff damage to every thug in radius that isn't behind a wall. */
   explode(dt: number, targets: THREE.Object3D[]): ShotResult[] {
     const out: ShotResult[] = [];
     const sp = this.spec.splash;
@@ -248,8 +256,8 @@ class Gun {
       const p = this.pending[i];
       if ((p.t -= dt) > 0 || !sp) continue;
       this.pending.splice(i, 1);
-      this.fx.boom(p.at, sp.r * 0.6, 0xff8a1f, 14);
-      sfx.splat();
+      this.fx.boom(p.at, sp.r * 0.6, 0xffaa33, 18);
+      sfx.crackle();
       const near = new Map<number, { d: number; c: THREE.Vector3 }>();
       for (const o of targets) {
         const id = (o.userData as Partial<Hittable>).ownerId;
@@ -274,7 +282,7 @@ class Gun {
 
 class Knife {
   readonly vm = new THREE.Group();
-  private readonly model = new THREE.Group();
+  private readonly fists: THREE.Group[] = [];
   private cooldown = 0;
   private swing = 0;
   private dir = 1;
@@ -282,23 +290,21 @@ class Knife {
   private readonly raycaster = new THREE.Raycaster();
 
   constructor(private camera: THREE.PerspectiveCamera, private fx: Fx) {
-    // Eggplant: glossy purple body with a green cap and stem at the grip end.
-    const vm = (geo: THREE.BufferGeometry, color: number, p: [number, number, number], s: [number, number, number]) => {
-      const m = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ color, emissive: 0x1a0822, depthTest: false }));
-      m.position.set(...p);
-      m.scale.set(...s);
-      m.renderOrder = 999;
-      this.model.add(m);
-    };
-    const ball = new THREE.SphereGeometry(1, 14, 10);
-    vm(ball, 0x5b2a86, [0, 0, -0.12], [0.05, 0.055, 0.15]);
-    vm(ball, 0x6e36a0, [0, 0.01, -0.21], [0.058, 0.062, 0.08]);
-    vm(new THREE.ConeGeometry(0.055, 0.07, 6), 0x4e9a2e, [0, 0, 0.03], [1, 1, 1]);
-    vm(new THREE.BoxGeometry(0.018, 0.018, 0.09), 0x3d6b22, [0, 0, 0.1], [1, 1, 1]);
-    (this.model.children[2] as THREE.Mesh).rotation.x = -Math.PI / 2;
-    this.model.rotation.set(0.25, 0.25, -0.35);
-    this.vm.add(this.model);
-    this.vm.position.copy(HOME).add(new THREE.Vector3(0.02, 0.02, 0.08));
+    // Kung fu fists: taped knuckles, yellow sleeves with the black stripe.
+    for (const s of [-1, 1]) {
+      const g = new THREE.Group();
+      const parts: Part[] = [
+        [0.09, 0.09, 0.1, 0, 0, 0, SKIN], [0.092, 0.03, 0.02, 0, 0.02, -0.05, 0xf2efe6],
+        [0.11, 0.11, 0.42, 0, -0.01, 0.25, 0xffd400], [0.02, 0.112, 0.42, s * 0.05, -0.01, 0.25, 0x111111],
+      ];
+      buildModel(parts, g);
+      g.userData.home = new THREE.Vector3(s * 0.2, 0, 0);
+      g.position.copy(g.userData.home);
+      g.rotation.set(0.15, -s * 0.18, s * 0.1);
+      this.fists.push(g);
+      this.vm.add(g);
+    }
+    this.vm.position.set(0, -0.22, -0.42);
   }
 
   update(dt: number, input: Input, player: Player, targets: THREE.Object3D[], ready: boolean): ShotResult[] {
@@ -310,24 +316,30 @@ class Knife {
       if (input.down('fire')) {
         this.dir = -this.dir;
         this.swing = 1;
-        this.cooldown = 0.45;
+        this.cooldown = 0.38;
         sfx.knife(false);
+        if (Math.random() < 0.3) sfx.kiai(false);
         out.push(this.strike(player, targets, false));
       } else if (input.down('alt')) {
-        // Heavy stab has a short wind-up before it connects.
+        // One-inch punch: short wind-up, then it connects.
         this.swing = 1;
         this.dir = 0;
         this.cooldown = 1;
         this.pendingHeavy = 0.2;
         sfx.knife(true);
+        sfx.kiai(true);
       }
     }
     const s = Math.sin(this.swing * Math.PI);
-    this.model.rotation.set(0.25 - (this.dir === 0 ? s * 0.6 : s * 0.3), 0.25 + this.dir * s * 1.1, -0.35 + this.dir * s * 0.8);
-    this.model.position.set(-this.dir * s * 0.12, s * 0.03, this.dir === 0 ? -s * 0.18 : 0);
+    this.fists.forEach((g, i) => {
+      const active = this.dir === 0 ? i === 1 : (i === 0) === (this.dir < 0);
+      const k = active ? s : 0;
+      g.position.copy(g.userData.home).add(new THREE.Vector3(-Math.sign(g.userData.home.x) * k * 0.12, k * 0.05, -k * (this.dir === 0 ? 0.36 : 0.3)));
+    });
+    // Ready-stance bob.
+    this.vm.position.y = -0.22 + Math.sin(performance.now() / 300) * 0.006;
     return out;
   }
-
   /** Several short rays in a small cone so melee isn't pixel-precise. */
   private strike(player: Player, targets: THREE.Object3D[], heavy: boolean): ShotResult {
     const euler = new THREE.Euler(player.pitch, player.yaw, 0, 'YXZ');
@@ -339,20 +351,20 @@ class Knife {
       const hit = this.raycaster.intersectObjects(targets, false)[0];
       const h = hit?.object.userData as Partial<Hittable> | undefined;
       if (h?.ownerId !== undefined && h.hitPart) {
-        this.fx.impact(hit!.point, 0xff4655, 0.3);
-        return { ownerId: h.ownerId, part: h.hitPart, damage: heavy ? 75 : 50, weapon: 'Eggplant', knife: heavy ? 'heavy' : 'light' };
+        this.fx.impact(hit!.point, 0xffd400, 0.3);
+        return { ownerId: h.ownerId, part: h.hitPart, damage: heavy ? 75 : 50, weapon: 'Fists', knife: heavy ? 'heavy' : 'light' };
       }
       if (hit && !wall) wall = hit.point;
     }
     if (wall) {
-      this.fx.impact(wall, 0x5b2a86);
+      this.fx.impact(wall, 0xd8d0c0);
       sfx.knifeWall();
     }
-    return { ownerId: null, part: null, damage: 0, weapon: 'Eggplant', knife: heavy ? 'heavy' : 'light' };
+    return { ownerId: null, part: null, damage: 0, weapon: 'Fists', knife: heavy ? 'heavy' : 'light' };
   }
 }
 
-/** Primary (Bean Blaster), secondary (Pumpkin Cannon) and melee (Eggplant) with Valorant-style switching. */
+/** Primary (Nunchucks), secondary (Firecrackers) and melee (Fists) with Valorant-style switching. */
 export class Arsenal {
   readonly guns: Gun[];
   readonly knife: Knife;
@@ -363,7 +375,7 @@ export class Arsenal {
   private readonly holder = new THREE.Group();
 
   constructor(camera: THREE.PerspectiveCamera, fx: Fx) {
-    this.guns = [new Gun(BEANS, camera, fx), new Gun(PUMPKIN, camera, fx)];
+    this.guns = [new Gun(NUNCHUCKS, camera, fx), new Gun(FIRECRACKERS, camera, fx)];
     this.knife = new Knife(camera, fx);
     this.holder.add(this.guns[0].vm, this.guns[1].vm, this.knife.vm);
     camera.add(this.holder);
@@ -375,7 +387,7 @@ export class Arsenal {
   }
 
   get name() {
-    return this.gun?.spec.name ?? 'Eggplant';
+    return this.gun?.spec.name ?? 'Fists';
   }
 
   /** Movement speed multiplier relative to knife run speed. */
@@ -432,12 +444,12 @@ export class Arsenal {
     player.kickPitch = g ? g.recoilPitch * CAMERA_KICK * DEG : 0;
     player.kickYaw = g ? g.recoilYaw * CAMERA_KICK * DEG : 0;
 
-    // Equip flair, t: 0 → 1. Guns rise then get racked; the knife is flipped in hand.
+    // Equip flair, t: 0 → 1. Weapons rise then get snapped into stance; fists pop up with a fighter's wobble.
     const t = 1 - this.equipT / this.equipMax;
     const rise = Math.pow(1 - Math.min(1, t / 0.45), 2);
     const rack = t > 0.5 && t < 0.85 ? Math.sin(((t - 0.5) / 0.35) * Math.PI) : 0;
-    const spin = this.slot === 2 && this.equipT > 0 ? (1 - Math.pow(1 - Math.min(1, t / 0.8), 3)) * Math.PI * 4 : 0;
-    this.knife.vm.rotation.set(spin, 0, 0);
+    const wob = this.slot === 2 && this.equipT > 0 ? Math.sin(t * Math.PI * 4) * (1 - t) * 0.25 : 0;
+    this.knife.vm.rotation.set(0, 0, wob);
     const ins = Math.sin((1 - this.inspectT / 2.2) * Math.PI) * +(this.inspectT > 0);
     const r = this.slot === 2 ? 0 : rack;
     this.holder.position.set(-ins * 0.12 - r * 0.04, -rise * 0.35 + ins * 0.04 + r * 0.03, r * 0.07);

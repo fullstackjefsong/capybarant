@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import { mulberry32 } from './arena';
 
-export type ThemeId = 'none' | 'desert' | 'neon' | 'arctic' | 'jungle';
-export const THEME_IDS: ThemeId[] = ['none', 'desert', 'neon', 'arctic', 'jungle'];
+export type ThemeId = 'none' | 'myrtle' | 'desert' | 'neon' | 'arctic' | 'jungle';
+export const THEME_IDS: ThemeId[] = ['none', 'myrtle', 'desert', 'neon', 'arctic', 'jungle'];
 
 type Draw = (g: CanvasRenderingContext2D, rnd: () => number) => void;
 type Surface = { color: number; tex?: THREE.Texture; glow?: THREE.Texture; glowColor?: number; tile?: number };
@@ -18,6 +18,8 @@ export interface Theme {
   /** Bot surfaces; textures are grayscale so the enemy highlight colour still tints them. */
   body?: THREE.Texture;
   legs?: THREE.Texture;
+  /** Build the elevated J/M/Z structure (steel columns, decks, train) over the arena. */
+  el?: boolean;
 }
 
 const S = 128;
@@ -149,6 +151,12 @@ let cache: Record<ThemeId, Theme> | null = null;
 export function getTheme(id: ThemeId): Theme {
   cache ??= {
     none: { label: 'Gray Box', sky: 0xbfc8d2, fogFar: 120, light: 1, floor: { color: 0x6b6f75 }, wall: { color: 0xe8e8e8 }, crate: { color: 0x9aa3ad } },
+    myrtle: {
+      label: 'Myrtle Av Station', sky: 0x3a2a30, fogFar: 85, light: 0.8, el: true,
+      floor: { color: 0x55524e, tex: tex(compose((g, r) => grain(g, r, 150, 80, 3500), overlay(0.18, tiles(2)))), tile: 4 },
+      wall: { color: 0x9a4a36, tex: tex(compose(bricks(10, 4, 2), overlay(0.25, (g, r) => grain(g, r, 120, 120, 900)))), tile: 3 },
+      crate: { color: 0x2f4a3a, tex: tex(compose(stripes(6, 170, 140), overlay(0.4, (g, r) => grain(g, r, 160, 110, 1500)))), tile: 1.5 },
+    },
     desert: {
       label: 'Desert Outpost', sky: 0xf2c58a, fogFar: 110, light: 1.1,
       floor: { color: 0xd8b98a, tex: tex(compose((g, r) => grain(g, r, 200, 70, 3000), overlay(0.25, tiles(2)))), tile: 4 },

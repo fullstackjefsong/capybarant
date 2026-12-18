@@ -67,107 +67,166 @@ export class Sfx {
     if (d) fn(d, this.ctx!.currentTime);
   }
 
-  /** Bean pop. */
-  shot(pitch = 1) {
+  /** Nunchuck strike: whip whoosh + wooden clack; the opening strike of a combo may get a battle cry. */
+  chuck(first = false) {
     this.play(0.8, (d, t) => {
-      this.tone(d, t, 0.06, 950 * pitch, 260 * pitch, 0.8);
-      this.burst(d, t, 0.04, 1900 * pitch, 2, 0.6);
-      this.tone(d, t, 0.08, 170 * pitch, 60 * pitch, 0.6);
+      this.burst(d, t, 0.09, 700, 1.5, 0.7, 'bandpass', 3200);
+      this.tone(d, t + 0.05, 0.035, 1500, 900, 0.6, 'triangle');
+      this.burst(d, t + 0.05, 0.03, 2600, 6, 0.8);
     });
+    if (first && Math.random() < 0.5) this.kiai(false);
   }
 
-  /** Pumpkin cannon "fwoomp". */
-  launch() {
+  /** Firecracker toss: fuse hiss and a short shout. */
+  toss() {
+    this.play(0.6, (d, t) => {
+      this.burst(d, t, 0.5, 6000, 0.7, 0.35, 'highpass');
+      this.burst(d, t, 0.12, 500, 1.2, 0.6, 'bandpass', 1800);
+    });
+    this.kiai(false);
+  }
+
+  /** String of firecrackers going off. */
+  crackle() {
     this.play(0.9, (d, t) => {
-      this.tone(d, t, 0.25, 140, 45, 1);
-      this.burst(d, t, 0.25, 500, 0.7, 0.8, 'lowpass', 150);
-      this.tone(d, t + 0.02, 0.15, 300, 900, 0.15, 'triangle');
+      this.burst(d, t, 0.35, 700, 0.6, 1, 'lowpass', 120);
+      this.tone(d, t, 0.25, 110, 40, 0.8);
+      for (let i = 0; i < 16; i++) {
+        const at = t + 0.04 + Math.random() * 0.75;
+        this.burst(d, at, 0.035, 1400 + Math.random() * 2600, 1.2, 0.5 + Math.random() * 0.5);
+        this.tone(d, at, 0.03, 900 + Math.random() * 600, 300, 0.25, 'square');
+      }
     });
   }
 
-  /** Pumpkin splat. */
-  splat() {
-    this.play(0.9, (d, t) => {
-      this.burst(d, t, 0.4, 900, 0.6, 1, 'lowpass', 120);
-      this.burst(d, t, 0.12, 2400, 1.5, 0.7);
-      this.tone(d, t, 0.3, 90, 35, 0.9);
+  /** Hong Kong cinema battle cry: heavy = "Wa-taaah!", light = a sharp "Hwa!". */
+  kiai(heavy: boolean) {
+    const k = 0.92 + Math.random() * 0.16;
+    this.play(heavy ? 0.55 : 0.4, (d, t) => {
+      if (heavy) {
+        this.voice(d, t, 0.13, [560 * k, 640 * k, 600 * k], [[300, 820]], [[700, 1250]], 0.7);
+        this.burst(d, t + 0.15, 0.025, 4000, 2, 0.5);
+        this.voice(d, t + 0.17, 0.6, [700 * k, 880 * k, 560 * k], [[850, 800]], [[1250, 1150]], 0.9, 7);
+      } else this.voice(d, t, 0.17, [620 * k, 760 * k, 520 * k], [[500, 850]], [[1500, 1250]], 0.8);
     });
   }
 
-  /** Capybara KO: "pui-pui… kyuuu~" — two rising chirps then a falling, wobbly squeal. */
-  capy(k = 1) {
-    this.play(0.7, (d, t) => {
-      this.squeal(d, t, 0.08, 950 * k, 1500 * k, 0.5);
-      this.squeal(d, t + 0.12, 0.08, 1000 * k, 1650 * k, 0.5);
-      this.squeal(d, t + 0.27, 0.55, 1750 * k, 620 * k, 0.6, 21);
+  /** Thug KO: "Oof—argh" grunt plus a body thud. */
+  thug(k = 1) {
+    this.play(0.75, (d, t) => {
+      this.voice(d, t, 0.12, [200 * k, 210 * k, 150 * k], [[380, 420]], [[850, 900]], 0.8);
+      this.voice(d, t + 0.14, 0.38, [190 * k, 170 * k, 80 * k], [[650, 700]], [[1100, 1000]], 0.8, 9);
+      this.tone(d, t + 0.3, 0.2, 90, 40, 0.8);
+      this.burst(d, t + 0.3, 0.15, 400, 1, 0.6, 'lowpass');
     });
   }
 
-  private squeal(dest: AudioNode, t: number, dur: number, f0: number, f1: number, vol: number, vibrato = 0) {
+  /** Pocket picked: "yoink" whoosh and jingling coins. */
+  snatch() {
+    this.play(0.5, (d, t) => {
+      this.burst(d, t, 0.15, 3000, 1.5, 0.6, 'bandpass', 700);
+      [2600, 3300, 2900].forEach((f, i) => this.tone(d, t + 0.05 + i * 0.06, 0.12, f, f * 0.98, 0.35, 'triangle'));
+    });
+  }
+
+  /** Cash recovered from a KO'd pickpocket. */
+  cash() {
+    this.play(0.4, (d, t) => [1800, 2400, 3200].forEach((f, i) => this.tone(d, t + i * 0.07, 0.15, f, f, 0.4, 'triangle')));
+  }
+
+  /** Sawtooth "voice" through two formant filters (f1/f2 glide [from, to]). */
+  private voice(dest: AudioNode, t: number, dur: number, p: [number, number, number], f1: [number, number][], f2: [number, number][], vol: number, vibrato = 0) {
     const c = this.ctx!;
     const o = c.createOscillator();
-    o.type = 'triangle';
-    o.frequency.setValueAtTime(f0, t);
-    o.frequency.exponentialRampToValueAtTime(f1, t + dur);
+    o.type = 'sawtooth';
+    o.frequency.setValueAtTime(p[0], t);
+    o.frequency.linearRampToValueAtTime(p[1], t + dur * 0.3);
+    o.frequency.exponentialRampToValueAtTime(p[2], t + dur);
     if (vibrato) {
       const lfo = c.createOscillator();
       const depth = c.createGain();
       lfo.frequency.value = vibrato;
-      depth.gain.value = 70;
+      depth.gain.value = p[1] * 0.03;
       lfo.connect(depth).connect(o.frequency);
       lfo.start(t);
       lfo.stop(t + dur + 0.02);
     }
     const g = c.createGain();
     g.gain.setValueAtTime(0.001, t);
-    g.gain.exponentialRampToValueAtTime(vol, t + 0.015);
+    g.gain.exponentialRampToValueAtTime(vol, t + 0.02);
+    g.gain.setValueAtTime(vol, t + dur * 0.7);
     g.gain.exponentialRampToValueAtTime(0.001, t + dur);
-    o.connect(g).connect(dest);
+    for (const [[a, b], q, gain] of [[f1[0], 6, 1], [f2[0], 9, 0.6]] as const) {
+      const bp = c.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.Q.value = q;
+      bp.frequency.setValueAtTime(a, t);
+      bp.frequency.linearRampToValueAtTime(b, t + Math.min(0.08, dur));
+      const fg = c.createGain();
+      fg.gain.value = gain * 3;
+      o.connect(bp).connect(fg).connect(g);
+    }
+    g.connect(dest);
     o.start(t);
     o.stop(t + dur + 0.02);
   }
 
+  /** Spoken trash talk via the OS voices (works offline). */
+  voiceOn = true;
+  say(line: string) {
+    const ss = globalThis.speechSynthesis;
+    if (!this.voiceOn || !ss || ss.speaking || ss.pending) return;
+    const u = new SpeechSynthesisUtterance(line);
+    const en = ss.getVoices().filter((v) => v.lang.startsWith('en'));
+    const male = en.filter((v) => /david|mark|guy|male|george|ryan|eric|christopher/i.test(v.name));
+    const pool = male.length ? male : en;
+    if (pool.length) u.voice = pool[(Math.random() * pool.length) | 0];
+    u.rate = 1.15 + Math.random() * 0.2;
+    u.pitch = 0.6 + Math.random() * 0.6;
+    u.volume = Math.min(1, this.volume * 1.3);
+    ss.speak(u);
+  }
   jump() {
     this.play(0.3, (d, t) => this.burst(d, t, 0.08, 500, 1, 1, 'bandpass', 900));
   }
 
+  /** Punch / one-inch punch whoosh. */
   knife(heavy: boolean) {
-    this.play(heavy ? 0.5 : 0.35, (d, t) => this.burst(d, t + (heavy ? 0.1 : 0), heavy ? 0.22 : 0.14, 900, 2, 1, 'bandpass', heavy ? 4500 : 3500));
+    this.play(heavy ? 0.6 : 0.45, (d, t) => this.burst(d, t + (heavy ? 0.12 : 0), heavy ? 0.2 : 0.11, 500, 1.5, 1, 'bandpass', heavy ? 3500 : 2600));
   }
 
-  /** Eggplant bonk; a backstab adds a cartoon "boing". */
+  /** Classic kung fu movie impact: thump + sharp crack + slap tail. A sneak hit lands a double "pak-pak". */
   knifeHit(back: boolean) {
-    this.play(0.6, (d, t) => {
-      this.tone(d, t, 0.12, 560, 260, 0.8, 'triangle');
-      this.tone(d, t, 0.1, 160, 70, 0.7);
-      this.burst(d, t, 0.05, 900, 1.5, 0.5);
-      if (back) this.tone(d, t + 0.06, 0.3, 250, 950, 0.35);
+    this.play(0.8, (d, t) => {
+      for (const at of back ? [t, t + 0.09] : [t]) {
+        this.tone(d, at, 0.14, 150, 45, 1);
+        this.burst(d, at, 0.03, 1300, 0.8, 1);
+        this.burst(d, at + 0.005, 0.05, 4200, 0.9, 0.7, 'highpass');
+        this.burst(d, at + 0.02, 0.14, 2600, 1.2, 0.45, 'bandpass', 700);
+      }
     });
   }
 
   knifeWall() {
     this.play(0.35, (d, t) => {
-      this.tone(d, t, 0.08, 320, 150, 0.6, 'triangle');
+      this.tone(d, t, 0.08, 220, 90, 0.7);
       this.burst(d, t, 0.06, 800, 1, 0.8, 'lowpass');
     });
   }
 
-  /** Draw sound timed to the equip flair: knife spin whooshes + catch, or a gun rack (pull, snap). */
+  /** Draw flair: fists get knuckle cracks; nunchucks twirl (whoosh-whoosh) then snap into the armpit. */
   equip(knife: boolean, dur: number) {
     this.play(0.35, (d, t) => {
       if (knife) {
-        for (let i = 0; i < 3; i++) this.burst(d, t + 0.05 + i * 0.14, 0.12, 1800 + i * 400, 3, 0.7, 'bandpass', 4200);
-        this.burst(d, t + dur * 0.8, 0.03, 3200, 6, 1);
-        this.tone(d, t + dur * 0.8, 0.12, 2900, 2800, 0.15, 'triangle');
+        for (let i = 0; i < 3; i++) this.burst(d, t + 0.08 + i * 0.07, 0.02, 2200 + i * 300, 8, 1);
+        this.burst(d, t + dur * 0.6, 0.06, 1200, 2, 0.8, 'bandpass', 3000);
       } else {
-        this.burst(d, t + 0.05, 0.04, 1500, 5, 0.6);
-        this.burst(d, t + dur * 0.55, 0.07, 1300, 4, 1, 'bandpass', 900);
-        this.burst(d, t + dur * 0.72, 0.04, 2600, 5, 1);
-        this.tone(d, t + dur * 0.72, 0.05, 700, 300, 0.4, 'square');
+        for (let i = 0; i < 3; i++) this.burst(d, t + 0.05 + i * 0.13, 0.1, 600, 1.5, 0.8, 'bandpass', 2800);
+        this.tone(d, t + dur * 0.72, 0.04, 1500, 900, 0.5, 'triangle');
+        this.burst(d, t + dur * 0.72, 0.03, 2600, 6, 1);
       }
     });
   }
-
   ads(on: boolean) {
     this.play(0.2, (d, t) => this.burst(d, t, 0.04, on ? 2600 : 1800, 5, 1));
   }
@@ -221,8 +280,7 @@ export class Sfx {
     const d = this.out(pan, Math.min(0.7, 6 / (6 + dist)));
     if (!d) return;
     const t = this.ctx!.currentTime;
-    this.tone(d, t, 0.06, 800, 240, 0.7);
-    this.burst(d, t, 0.05, 1600 - Math.min(dist * 15, 800), 1.5, 0.5);
+    this.burst(d, t, 0.18, 400, 1.2, 0.8, 'bandpass', 1600 - Math.min(dist * 15, 800));
   }
 
   hit(head: boolean) {
@@ -235,7 +293,7 @@ export class Sfx {
     } else this.tone(d, t, 0.04, 900, 700, 0.35, 'square');
   }
 
-  /** Kill confirm; pitch climbs with the current streak (capped at 5). */
+  /** Unused kill ding; KOs use thug(). Kill confirm; pitch climbs with the current streak (capped at 5). */
   kill(head: boolean, streak = 1) {
     const d = this.out(0, 0.45);
     if (!d) return;
@@ -252,6 +310,8 @@ export class Sfx {
     const t = this.ctx!.currentTime;
     this.tone(d, t, 0.2, 110, 50, 0.8);
     this.burst(d, t, 0.1, 400, 1, 0.5);
+    this.burst(d, t, 0.3, 5000, 0.8, 0.6, 'highpass');
+    for (let i = 0; i < 5; i++) this.tone(d, t + Math.random() * 0.2, 0.08, 3000 + Math.random() * 2500, 2800, 0.12, 'triangle');
   }
 
   step(pan = 0, vol = 0.35) {

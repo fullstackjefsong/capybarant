@@ -8,7 +8,7 @@ export interface Stats {
   bestStreak: number;
 }
 
-const BEST_KEY = 'capybarant.bestStreak';
+const BEST_KEY = 'rumble.bestStreak';
 
 export class Score implements Stats {
   kills = 0;
@@ -18,10 +18,13 @@ export class Score implements Stats {
   hits = 0;
   streak = 0;
   knives = 0;
+  /** Wallet: pickpockets take from it, KO'ing them gives it back. */
+  cash = 100;
   bestStreak = Number(localStorage.getItem(BEST_KEY) ?? 0) || 0;
 
   reset() {
     this.kills = this.deaths = this.headHits = this.fired = this.hits = this.streak = this.knives = 0;
+    this.cash = 100;
   }
 
   shot(hit: boolean, head: boolean) {

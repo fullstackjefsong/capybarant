@@ -16,6 +16,7 @@ export interface Results {
   acc: string;
   hs: string;
   knives: number;
+  cash: number;
   best: number;
   map: string;
 }
@@ -48,7 +49,7 @@ export class Menu {
     return new Promise<void>((done) => {
       const el = document.createElement('div');
       el.className = 'splash';
-      el.innerHTML = `<img src="./songlabs.png" alt="SONG Labs"><div>SONG LABS<small>presents</small></div>`;
+      el.innerHTML = `<img src="./songlabs.png" alt="SONG Labs"><div>SONG LABS<small>presents</small><small class="rip">in memory of Jacky Liang</small></div>`;
       document.body.appendChild(el);
       let finished = false;
       const end = () => {
@@ -66,9 +67,12 @@ export class Menu {
 
   title() {
     this.screen('title', `<div class="title-l">${BRAND}
-      <h1>CAPYBA<span>RANT</span></h1><p class="tag">Fat capybara bean arena</p>
+      <p class="pre">NO FEAR. NO STUNT DOUBLES. NO METROCARD.</p>
+      <h1>RUMBLE<span>at Myrtle Av Station</span></h1>
+      <p class="lines"><i class="j">J</i><i class="m">M</i><i class="z">Z</i> Myrtle Av · Broadway · Brooklyn</p>
       <button data-do="play" class="big">PLAY</button><button data-do="settings">SETTINGS</button>
       <p class="hint">${this.input.isTouch ? 'Touch controls enabled' : 'Click PLAY to lock the mouse · Esc pauses'}</p></div>
+      <div class="rip-card"><small>DEDICATED TO</small><b>JACKY LIANG</b><em>RIP, brother...</em></div>
       <footer>© 2026 SONG LABS</footer>`);
     this.back = () => this.title();
   }
@@ -84,7 +88,7 @@ export class Menu {
     const stat = (k: string, v: string | number) => `<div><small>${k}</small><b>${v}</b></div>`;
     this.screen('panel', `<h2>MATCH COMPLETE</h2><p class="tag">${r.map}</p><div class="stats">
       ${stat('KILLS', r.kills)}${stat('DEATHS', r.deaths)}${stat('K/D', r.kd)}${stat('ACCURACY', r.acc)}
-      ${stat('HEADSHOT %', r.hs)}${stat('EGGPLANT KILLS', r.knives)}${stat('BEST STREAK', r.best)}</div>
+      ${stat('HEADSHOT %', r.hs)}${stat('KUNG FU KOs', r.knives)}${stat('WALLET', `$${r.cash}`)}${stat('BEST STREAK', r.best)}</div>
       <button data-do="play" class="big">PLAY AGAIN</button><button data-do="settings">SETTINGS</button>
       <button data-do="quit">QUIT TO TITLE</button>`);
     this.back = () => this.results(r);

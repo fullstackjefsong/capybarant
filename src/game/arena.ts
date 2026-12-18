@@ -114,6 +114,7 @@ export class Arena {
     for (const [x, z, w, d] of [[0, -HALF, HALF * 2, 1], [0, HALF, HALF * 2, 1], [-HALF, 0, 1, HALF * 2], [HALF, 0, 1, HALF * 2]])
       this.addBox(x, WALL_H / 2, z, w, WALL_H, d, W);
     for (const [x, z, w, d, h] of this.boxes) this.addBox(x, h / 2, z, w, h, d, h > 2.4 ? W : C);
+    if (theme.el) this.buildEl(rng);
 
     this.waypoints.length = 0;
     for (let x = -26; x <= 26; x += 4)
@@ -189,7 +190,31 @@ export class Arena {
     return out;
   }
 
-  private addBox(x: number, y: number, z: number, w: number, h: number, d: number, s: Surface) {
+  /** Myrtle Av el: steel columns (solid, become cover) under a visual-only J/M/Z deck, train and the abandoned upper trackway. */
+  private buildEl(rng: () => number) {
+    const steel: Surface = { color: 0x2f4a3a };
+    for (let x = -24; x <= 24; x += 8)
+      for (const z of [-5, 5])
+        if (this.free(x, z, 1.2)) {
+          this.boxes.push([x, z, 0.7, 0.7, 7]);
+          this.addBox(x, 3.5, z, 0.7, 7, 0.7, steel);
+        }
+    const L = HALF * 2 + 10;
+    this.addBox(0, 7.3, 0, L, 0.6, 12, steel, false);
+    for (const z of [-6.05, 6.05]) this.addBox(0, 7.1, z, L, 0.25, 0.1, { color: 0xff6319 }, false);
+    for (let x = -L / 2; x < L / 2; x += 3) this.addBox(x, 7.75, 0, 0.3, 0.3, 11, { color: 0x3b2f28 }, false);
+    // A J train parked overhead, silver with the brown line stripe.
+    const tx = (rng() - 0.5) * 20;
+    this.addBox(tx, 9.4, -2.5, 30, 3, 3, { color: 0xb8bcc2 }, false);
+    this.addBox(tx, 9.2, -0.98, 30, 0.35, 0.05, { color: 0x996633 }, false);
+    for (let i = -6; i <= 6; i++) this.addBox(tx + i * 2.2, 9.9, -0.97, 1.2, 0.9, 0.05, { color: 0xffe6a8 }, false);
+    // Abandoned upper level: rusty deck, gaps, weeds.
+    for (let x = -L / 2; x < L / 2; x += 7) if (rng() > 0.2) this.addBox(x + 3, 12.2, 3, 6.2, 0.5, 6, { color: 0x5a3a2a }, false);
+    for (let i = 0; i < 24; i++) this.addBox((rng() - 0.5) * L, 12.7, 1 + rng() * 4, 0.3, 0.5 + rng() * 0.6, 0.3, { color: 0x4f6b2a }, false);
+    for (let x = -24; x <= 24; x += 16) this.addBox(x, 9.8, 6.6, 0.5, 5, 0.5, steel, false);
+  }
+
+  private addBox(x: number, y: number, z: number, w: number, h: number, d: number, s: Surface, solid = true) {
     const mat = new THREE.MeshLambertMaterial({ color: s.color, map: s.tex ?? null });
     if (s.glow) {
       mat.emissiveMap = s.glow;
@@ -200,6 +225,6 @@ export class Arena {
     if (!s.tex) m.scale.set(w, h, d);
     this.group.add(m);
     this.meshes.push(m);
-    this.colliders.push(this.physics.addBox(x, y, z, w / 2, h / 2, d / 2));
+    if (solid) this.colliders.push(this.physics.addBox(x, y, z, w / 2, h / 2, d / 2));
   }
 }

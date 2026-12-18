@@ -1,4 +1,4 @@
-// Capybarant launcher (C# 5 / .NET Framework 4.x, built into Windows 10/11). Installed by Inno Setup (Capybarant.iss).
+// RumbleMyrtle launcher (C# 5 / .NET Framework 4.x, built into Windows 10/11). Installed by Inno Setup (RumbleMyrtle.iss).
 //   (no args) -> serves the game files in .\web on 127.0.0.1 and opens them in an Edge/Chrome app window
 //                (default browser as fallback); quits when the game window/tab closes, or from the tray icon.
 //   --quit    -> asks a running copy to exit.   --serve -> headless server only (used by CI smoke tests).
@@ -17,13 +17,13 @@ using Microsoft.Win32;
 
 static class Program
 {
-    const string AppName = "Capybarant";
-    const string DisplayName = "Capybarant";
+    const string AppName = "RumbleMyrtle";
+    const string DisplayName = "Rumble at Myrtle Av Station";
     const string Publisher = "SONG Labs";
     // Fixed port: browser settings and offline cache are tied to the origin, so it must not change between launches.
-    const int Port = 41798;
-    const string QuitEventName = "Local\\Capybarant-Quit";
-    const string PlayMutexName = "Local\\Capybarant-Play";
+    const int Port = 41799;
+    const string QuitEventName = "Local\\RumbleMyrtle-Quit";
+    const string PlayMutexName = "Local\\RumbleMyrtle-Play";
 
     static readonly Dictionary<string, string> Mime = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
     {
@@ -65,7 +65,7 @@ static class Program
             try { StartServer(); }
             catch (SocketException)
             {
-                MessageBox.Show("Capybarant needs local port " + Port + ", but another program is using it.\nClose that program and try again.",
+                MessageBox.Show("Rumble at Myrtle Av Station needs local port " + Port + ", but another program is using it.\nClose that program and try again.",
                     DisplayName, MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return 1;
             }
@@ -74,14 +74,14 @@ static class Program
             using (var tray = new NotifyIcon())
             {
                 tray.Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
-                tray.Text = "Capybarant is running";
+                tray.Text = "Rumble at Myrtle Av Station is running";
                 var menu = new ContextMenuStrip();
-                menu.Items.Add("Play Capybarant", null, delegate { OpenBrowser(); });
-                menu.Items.Add("Quit Capybarant", null, delegate { Application.Exit(); });
+                menu.Items.Add("Play Rumble at Myrtle Av Station", null, delegate { OpenBrowser(); });
+                menu.Items.Add("Quit Rumble at Myrtle Av Station", null, delegate { Application.Exit(); });
                 tray.ContextMenuStrip = menu;
                 tray.DoubleClick += delegate { OpenBrowser(); };
                 tray.Visible = true;
-                tray.ShowBalloonTip(3000, "Capybarant is running", "Closing the game window quits Capybarant.", ToolTipIcon.Info);
+                tray.ShowBalloonTip(3000, "Rumble at Myrtle Av Station is running", "Closing the game window quits the game.", ToolTipIcon.Info);
                 // Lets a re-install or uninstall ask this instance to exit so the exe can be replaced.
                 var poll = new System.Windows.Forms.Timer { Interval = 500 };
                 // Quit when all game pages are gone. Pages ping every 15 s (background tabs may be throttled to
@@ -180,7 +180,7 @@ static class Program
         if (Directory.Exists(web))
             foreach (string file in Directory.GetFiles(web, "*", SearchOption.AllDirectories))
                 assets["/" + file.Substring(web.Length + 1).Replace('\\', '/')] = File.ReadAllBytes(file);
-        if (!assets.ContainsKey("/index.html")) throw new InvalidOperationException("Capybarant's game files are missing. Please reinstall Capybarant.");
+        if (!assets.ContainsKey("/index.html")) throw new InvalidOperationException("RumbleMyrtle's game files are missing. Please reinstall RumbleMyrtle.");
         // The installed app is always served locally, so the PWA offline cache only causes stale builds after an
         // upgrade. Replace the service worker with a kill switch that clears caches, unregisters and reloads open pages.
         assets["/sw.js"] = Encoding.ASCII.GetBytes(

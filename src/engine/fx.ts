@@ -7,16 +7,18 @@ interface Fading {
 }
 
 const lambert = (color: number) => new THREE.MeshLambertMaterial({ color });
-/** Kidney, edamame, black and pinto beans. */
-const BEANS = [0x9b2d30, 0x7cb342, 0x2b2222, 0xc9a27a].map(lambert);
-const PUMPKIN = lambert(0xff8a1f);
-const STEM = lambert(0x4e7d2e);
-
+const CHI = new THREE.MeshBasicMaterial({ color: 0xffd23f });
+const CRACKER = lambert(0xd7141a);
+const GOLD = lambert(0xffc83d);
+/** Malt-liquor brown and green glass. */
+const BOTTLES = [0x5a3412, 0x2f6b2a].map((c) => new THREE.MeshLambertMaterial({ color: c, emissive: 0x111111 }));
+export type ProjectileKind = 'chi' | 'firecracker' | 'bottle';
 /** Short-lived tracers, impact marks, flying ammo and puffs. */
 export class Fx {
   private items: Fading[] = [];
   private impactGeo = new THREE.BoxGeometry(0.07, 0.07, 0.07);
   private ball = new THREE.SphereGeometry(1, 12, 8);
+  private box = new THREE.BoxGeometry(1, 1, 1);
   private flying: { obj: THREE.Mesh; from: THREE.Vector3; to: THREE.Vector3; t: number; dur: number; arc: number }[] = [];
 
   tracers = true;
@@ -36,26 +38,31 @@ export class Fx {
     this.add(mesh, life);
   }
 
-  /** Visual-only flying ammo; returns flight time in seconds. Pumpkins lob in an arc and spin. */
-  projectile(from: THREE.Vector3, to: THREE.Vector3, kind: 'bean' | 'pumpkin') {
-    const pumpkin = kind === 'pumpkin';
-    const obj = new THREE.Mesh(this.ball, pumpkin ? PUMPKIN : BEANS[(Math.random() * BEANS.length) | 0]);
-    obj.scale.set(...((pumpkin ? [0.16, 0.13, 0.16] : [0.035, 0.03, 0.055]) as [number, number, number]));
-    if (pumpkin) {
-      const stem = new THREE.Mesh(this.ball, STEM);
-      stem.scale.set(0.15, 0.5, 0.15);
-      stem.position.y = 1;
-      obj.add(stem);
+  /** Visual-only flying ammo; returns flight time in seconds. Firecrackers and bottles lob in an arc and tumble. */
+  projectile(from: THREE.Vector3, to: THREE.Vector3, kind: ProjectileKind) {
+    const lob = kind !== 'chi';
+    let obj: THREE.Mesh;
+    if (kind === 'chi') {
+      obj = new THREE.Mesh(this.ball, CHI);
+      obj.scale.set(0.05, 0.05, 0.12);
+    } else if (kind === 'firecracker') {
+      obj = new THREE.Mesh(this.box, CRACKER);
+      obj.scale.set(0.12, 0.3, 0.12);
+      const band = new THREE.Mesh(this.box, GOLD);
+      band.scale.set(1.05, 0.15, 1.05);
+      obj.add(band);
+    } else {
+      obj = new THREE.Mesh(this.box, BOTTLES[(Math.random() * 2) | 0]);
+      obj.scale.set(0.08, 0.26, 0.08);
     }
-    const dur = Math.min(pumpkin ? 1.2 : 0.4, from.distanceTo(to) / (pumpkin ? 38 : 110));
+    const dur = Math.min(lob ? 1.2 : 0.35, from.distanceTo(to) / (lob ? 34 : 120));
     obj.lookAt(to);
     obj.position.copy(from);
     this.scene.add(obj);
-    this.flying.push({ obj, from: from.clone(), to: to.clone(), t: 0, dur, arc: pumpkin ? from.distanceTo(to) * 0.08 : 0 });
+    this.flying.push({ obj, from: from.clone(), to: to.clone(), t: 0, dur, arc: lob ? from.distanceTo(to) * 0.08 : 0 });
     return dur;
   }
-
-  /** Expanding, fading puff (pumpkin splat, capybara poof). */
+  /** Expanding, fading puff (firecracker blast, KO dust). */
   boom(point: THREE.Vector3, radius: number, color: number, chunks = 8) {
     const mesh = new THREE.Mesh(this.ball, new THREE.MeshBasicMaterial({ color, transparent: true, depthWrite: false }));
     mesh.position.copy(point);

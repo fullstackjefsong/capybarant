@@ -48,6 +48,7 @@ export interface Settings {
   difficulty: Difficulty;
   bots: number;
   attack: boolean;
+  trashTalk: boolean;
   timeLimit: number;
   randomize: boolean;
   theme: ThemeId | 'random';
@@ -56,11 +57,11 @@ export interface Settings {
 export const DEFAULTS: Settings = {
   sensitivity: 0.5, adsMult: 1, invertY: false, walkToggle: false, crouchToggle: false,
   binds: { ...DEFAULT_BINDS }, xh: {}, enemyColor: 'red', tracers: true, showFps: false, renderScale: 1,
-  fullscreen: true, volume: 0.6, mode: 'arena', difficulty: 'normal', bots: 5, attack: false, timeLimit: 5, randomize: true,
-  theme: 'none',
+  fullscreen: true, volume: 0.6, mode: 'arena', difficulty: 'normal', bots: 5, attack: false, trashTalk: true, timeLimit: 5, randomize: true,
+  theme: 'myrtle',
 };
 
-const KEY = 'capybarant.settings.v2';
+const KEY = 'rumble.settings.v1';
 
 export function loadSettings(): Settings {
   try {
@@ -136,14 +137,15 @@ export const FIELDS: Field[] = [
   ...xhLines('0', 'Inner'),
   ...xhLines('1', 'Outer'),
   { k: 'renderScale', label: 'Render Scale', tab: 'VIDEO', opts: [[0.5, '50%'], [0.75, '75%'], [1, '100%']] },
-  { k: 'theme', label: 'World Theme (next match)', tab: 'VIDEO', opts: [['none', 'Gray Box (No Textures)'], ['desert', 'Desert Outpost'], ['neon', 'Neon City'], ['arctic', 'Arctic Base'], ['jungle', 'Jungle Ruins'], ['random', 'Random Each Match']] },
+  { k: 'theme', label: 'World Theme (next match)', tab: 'VIDEO', opts: [['myrtle', 'Myrtle Av Station (Default)'], ['none', 'Gray Box (No Textures)'], ['desert', 'Desert Outpost'], ['neon', 'Neon City'], ['arctic', 'Arctic Base'], ['jungle', 'Jungle Ruins'], ['random', 'Random Each Match']] },
   { k: 'showFps', label: 'Show FPS', tab: 'VIDEO', bool: true },
   { k: 'fullscreen', label: 'Fullscreen on Play (makes Ctrl crouch safe)', tab: 'VIDEO', bool: true },
   { k: 'volume', label: 'Overall Volume', tab: 'AUDIO', range: [0, 1, 0.05] },
+  { k: 'trashTalk', label: 'Thug Trash Talk (spoken voice)', tab: 'AUDIO', bool: true },
   { k: 'mode', label: 'Mode', tab: 'MATCH', opts: [['arena', 'Arena (bots roam)'], ['range', 'Range (passive targets)']] },
-  { k: 'attack', label: 'Attack Mode (enemies hunt and shoot you)', tab: 'MATCH', bool: true },
+  { k: 'attack', label: 'Attack Mode (thugs jump you instead of picking pockets)', tab: 'MATCH', bool: true },
   { k: 'difficulty', label: 'Bot Difficulty', tab: 'MATCH', opts: [['easy', 'Easy'], ['normal', 'Normal'], ['hard', 'Hard']] },
-  { k: 'bots', label: 'Number of Enemies', tab: 'MATCH', range: [1, 20, 1] },
+  { k: 'bots', label: 'Number of Thugs', tab: 'MATCH', range: [1, 20, 1] },
   { k: 'timeLimit', label: 'Match Length', tab: 'MATCH', opts: [[0, 'Unlimited'], [2, '2 min'], [5, '5 min'], [10, '10 min']] },
   { k: 'randomize', label: 'Randomize Map & Spawns Each Game', tab: 'MATCH', bool: true },
 ];

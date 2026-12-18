@@ -8,9 +8,9 @@ export default defineConfig({
       registerType: 'autoUpdate',
       includeAssets: ['favicon.svg', 'icons/*.png'],
       manifest: {
-        name: 'Capybarant',
-        short_name: 'Capybarant',
-        description: 'Fat cute capybaras, bean blasters and pumpkin cannons in a lo-fi Valorant-style arena.',
+        name: 'Rumble at Myrtle Av Station',
+        short_name: 'Rumble',
+        description: 'A gritty kung fu FPS brawl on the Myrtle Av el in Brooklyn: nunchucks, firecrackers and fists vs. street thugs.',
         theme_color: '#0f1923',
         background_color: '#0f1923',
         display: 'fullscreen',

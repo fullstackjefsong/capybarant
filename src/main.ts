@@ -66,6 +66,7 @@ function apply() {
   input.binds = s.binds;
   fx.tracers = s.tracers;
   sfx.volume = s.volume;
+  sfx.voiceOn = s.trashTalk;
   sfx.unlock();
   bots.setColor(s.enemyColor);
   bots.difficulty = s.difficulty;
@@ -101,7 +102,7 @@ function newGame() {
   timeLeft = s.timeLimit ? s.timeLimit * 60 : null;
   deadT = 0;
   hud.deathScreen(null);
-  hud.showBanner(arena.name.toUpperCase(), `${s.mode === 'range' ? 'RANGE' : s.attack ? s.difficulty.toUpperCase() : 'PEACEFUL'} · ${s.bots} BOTS`, 2.5);
+  hud.showBanner(arena.name.toUpperCase(), `${s.mode === 'range' ? 'RANGE' : s.attack ? `ATTACK · ${s.difficulty.toUpperCase()}` : 'PEACEFUL · WATCH YOUR WALLET'} · ${s.bots} THUGS`, 2.5);
   sfx.matchStart();
 }
 
@@ -143,7 +144,7 @@ function endMatch() {
   sfx.matchEnd();
   menu.results({
     kills: score.kills, deaths: score.deaths, kd: score.kd.toFixed(2), acc: `${score.accuracy.toFixed(0)}%`,
-    hs: `${score.hsPercent.toFixed(0)}%`, knives: score.knives, best: score.bestStreak, map: arena.name,
+    hs: `${score.hsPercent.toFixed(0)}%`, knives: score.knives, cash: score.cash, best: score.bestStreak, map: arena.name,
   });
 }
 
@@ -173,30 +174,51 @@ function handleShots(dt: number) {
     if (sh.knife) sfx.knifeHit(back);
     else sfx.hit(sh.part === 'head');
     const at = bot.pos.clone().setY(bot.pos.y + 1);
+    const loot = bot.loot;
     if (!bots.damage(sh.ownerId, dmg, player.feet)) {
       hud.hitmarker(sh.part === 'head' ? 'head' : 'body');
       continue;
     }
     score.kill();
     hud.hitmarker('kill');
-    // Every capybara KO gets its squeal; pitch climbs with the streak.
-    sfx.capy(Math.pow(1.06, Math.min(5, score.streak) - 1) * (0.94 + (sh.ownerId % 4) * 0.04));
-    fx.boom(at, 1.2, 0xffb3c7, 10);
+    sfx.thug(0.85 + (sh.ownerId % 4) * 0.08);
+    fx.boom(at, 1.2, 0xd8c8a8, 10);
     let tag = sh.part === 'head' ? 'HEADSHOT' : sh.weapon.toUpperCase();
     if (sh.knife) {
       score.knives++;
-      tag = back ? 'SNEAK BONK' : 'EGGPLANT';
-      // Eggplant kills heal: a reason to take the risky melee route.
+      tag = back ? 'SNEAK ATTACK' : sh.knife === 'heavy' ? 'ONE-INCH PUNCH' : 'KUNG FU';
+      // Fist KOs heal: a reason to take the risky melee route.
       player.health = Math.min(150, player.health + 50);
-      hud.showBanner(back ? 'SNEAKY BONK' : 'EGGPLANT BONK', '+50 HP');
-    } else if (score.streak >= 3) hud.showBanner(`${score.streak} KILL STREAK`, '', 1);
+      hud.showBanner(back ? 'SNEAK ATTACK' : 'K.O.!', '+50 HP · CHI RESTORED');
+    } else if (score.streak >= 3) hud.showBanner(`${score.streak} KO STREAK`, '', 1);
+    if (loot) {
+      score.cash += loot;
+      sfx.cash();
+      hud.showBanner(`+$${loot} RECOVERED`, `${bot.name} coughed it up`);
+    }
     hud.kill(`YOU ▸ ${bot.name}`, tag);
   }
   if (gunfire) bots.noise(player.feet, 40);
 }
 
 function handleBotHits(dt: number) {
-  for (const hit of bots.update(dt, player, camera)) {
+  const hits = bots.update(dt, player, camera);
+  for (const e of bots.events) {
+    const bot = bots.list[e.id];
+    if (!bot) continue;
+    if (e.kind === 'snatch') {
+      const took = Math.min(score.cash, e.amount ?? 0);
+      bot.loot -= (e.amount ?? 0) - took;
+      score.cash -= took;
+      sfx.snatch();
+      hud.showBanner(took ? 'POCKET PICKED!' : 'POCKETS EMPTY', took ? `-$${took} · KO ${bot.name} to get it back` : `${bot.name} came up empty`, 2.2);
+      hud.kill(`${bot.name} ▸ YOU`, took ? `-$${took}` : 'NOTHING');
+    }
+    hud.say(bot.name, e.line);
+    sfx.say(e.line);
+  }
+  bots.events.length = 0;
+  for (const hit of hits) {
     if (!player.alive) break;
     sfx.hurt();
     hud.hurt();
@@ -207,7 +229,7 @@ function handleBotHits(dt: number) {
     score.death();
     sfx.death();
     deadT = 2.5;
-    hud.kill(`${bot.name} ▸ YOU`, hit.head ? 'HEADSHOT' : 'BEANS');
+    hud.kill(`${bot.name} ▸ YOU`, hit.head ? 'HEADSHOT' : 'BOTTLE');
   }
 }
 
@@ -217,7 +239,7 @@ function tick(dt: number) {
   player.sensScale = gun?.ads ? s.adsMult : 1;
   player.update(dt, input);
   if (!player.alive) {
-    hud.deathScreen(`<small>ELIMINATED BY</small><b>${killer}</b><small>Respawning in ${Math.ceil(deadT)}…</small>`);
+    hud.deathScreen(`<small>KNOCKED OUT BY</small><b>${killer}</b><small>Respawning in ${Math.ceil(deadT)}…</small>`);
     if ((deadT -= dt) <= 0) {
       spawnPlayer();
       hud.deathScreen(null);
@@ -252,7 +274,7 @@ function tick(dt: number) {
   const sp = arsenal.spreadParts(player);
   hud.update({
     hp: player.health, weapon: arsenal.name, slot: arsenal.slot, reloading: !!gun?.reloading,
-    ammo: gun ? `${gun.ammo} / ${gun.spec.mag}` : '—', kills: score.kills, deaths: score.deaths, streak: score.streak,
+    ammo: gun ? `${gun.ammo} / ${gun.spec.mag}` : '—', cash: score.cash, kills: score.kills, deaths: score.deaths, streak: score.streak,
     time: timeLeft, fps: s.showFps ? Math.round(fps) : null, moveErr: sp.move * pxPerDeg, fireErr: sp.fire * pxPerDeg,
     xh: s.xh, ads: !!gun?.ads,
   }, dt);

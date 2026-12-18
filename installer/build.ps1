@@ -1,4 +1,4 @@
-# Builds release\Capybarant-Setup.exe: an Inno Setup installer for the launcher (release\app\Capybarant.exe) + game files.
+# Builds release\RumbleMyrtle-Setup.exe: an Inno Setup installer for the launcher (release\app\RumbleMyrtle.exe) + game files.
 # Compiles the launcher with the C# compiler that ships with Windows (.NET Framework 4.x). Run `npm run build` first (or pass -Build).
 param([switch]$Build)
 $ErrorActionPreference = 'Stop'
@@ -19,7 +19,7 @@ if (-not (Test-Path $csc)) { throw 'The .NET Framework 4.x C# compiler (csc.exe)
 $version = (Get-Content -Raw (Join-Path $root 'package.json') | ConvertFrom-Json).version
 if ($version -notmatch '^\d+\.\d+\.\d+$') { throw "package.json version '$version' must be MAJOR.MINOR.PATCH." }
 
-$icon = Join-Path $obj 'capybarant.ico'
+$icon = Join-Path $obj 'rumblemyrtle.ico'
 # PNG-compressed ICO entries (Vista+) generated from the 512px app icon.
 Add-Type -AssemblyName System.Drawing
 $source = [System.Drawing.Image]::FromFile((Join-Path $root 'public\icons\icon-512.png'))
@@ -54,8 +54,8 @@ $writer.Flush()
 $assemblyInfo = Join-Path $obj 'AssemblyInfo.cs'
 @"
 using System.Reflection;
-[assembly: AssemblyTitle("Capybarant")]
-[assembly: AssemblyProduct("Capybarant")]
+[assembly: AssemblyTitle("Rumble at Myrtle Av Station")]
+[assembly: AssemblyProduct("Rumble at Myrtle Av Station")]
 [assembly: AssemblyCompany("SONG Labs")]
 [assembly: AssemblyCopyright("SONG Labs")]
 [assembly: AssemblyVersion("$version.0")]
@@ -68,9 +68,9 @@ if (Test-Path $app) { Remove-Item -Recurse -Force $app }
 New-Item -ItemType Directory -Force $app | Out-Null
 Copy-Item -Recurse $web (Join-Path $app 'web')
 
-$exe = Join-Path $app 'Capybarant.exe'
+$exe = Join-Path $app 'RumbleMyrtle.exe'
 $cscArgs = @('/nologo', '/target:winexe', '/optimize+', "/out:$exe", "/win32icon:$icon",
-    '/r:System.Windows.Forms.dll', '/r:System.Drawing.dll', (Join-Path $installer 'Capybarant.cs'), $assemblyInfo)
+    '/r:System.Windows.Forms.dll', '/r:System.Drawing.dll', (Join-Path $installer 'RumbleMyrtle.cs'), $assemblyInfo)
 & $csc $cscArgs
 if ($LASTEXITCODE -ne 0) { throw "csc failed with exit code $LASTEXITCODE" }
 
@@ -79,7 +79,7 @@ $iscc = @("${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe", "$env:ProgramFiles\I
     @(Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Inno Setup 6_is1', 'HKLM:\Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\Inno Setup 6_is1', 'HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Inno Setup 6_is1' -ErrorAction SilentlyContinue |
         ForEach-Object { Join-Path $_.InstallLocation 'ISCC.exe' }) | Where-Object { Test-Path $_ } | Select-Object -First 1
 if (-not $iscc) { throw 'Inno Setup 6 (ISCC.exe) was not found. Install it: winget install JRSoftware.InnoSetup' }
-& $iscc /Q "/DAppVersion=$version" (Join-Path $installer 'Capybarant.iss')
+& $iscc /Q "/DAppVersion=$version" (Join-Path $installer 'RumbleMyrtle.iss')
 if ($LASTEXITCODE -ne 0) { throw "ISCC failed with exit code $LASTEXITCODE" }
-$output = Join-Path $out 'Capybarant-Setup.exe'
+$output = Join-Path $out 'RumbleMyrtle-Setup.exe'
 Write-Host ("Built {0} (v{1}, {2:N0} KB)" -f $output, $version, ((Get-Item $output).Length / 1KB))

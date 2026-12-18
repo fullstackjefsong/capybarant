@@ -3,7 +3,7 @@ import { CENTER_OFFSET, type Character, type Physics } from '../engine/physics';
 import type { Player } from '../engine/player';
 import type { Fx } from '../engine/fx';
 import type { Hittable } from '../engine/weapons';
-import { buildCapybara, type Capy } from './capybara';
+import { buildFighter, thugLook, type Fighter } from './thug';
 import { sfx } from '../engine/audio';
 import type { Arena } from './arena';
 import type { Theme } from './themes';
@@ -27,7 +27,15 @@ const ACCEL = 10;
 const VIEW_RANGE = 55;
 const FOV_COS = Math.cos((65 * Math.PI) / 180);
 
-export const BOT_NAMES = ['Mochi', 'Yuzu', 'Kinako', 'Dango', 'Azuki', 'Onsen', 'Pui-Pui', 'Tofu', 'Natto', 'Matcha', 'Sakura', 'Momo', 'Ume', 'Kabocha', 'Nori', 'Udon', 'Soba', 'Miso', 'Taiyaki', 'Daifuku', 'Hanami', 'Kuri', 'Goma', 'Monaka'];
+export const BOT_NAMES = ['Dre', 'Vinnie', 'Hector', 'Ray-Ray', 'Paulie', 'Rico', 'Marcus', 'Big Lou', 'Tito', 'Junior', 'Sal', 'Manny', 'Lamar', 'Nicky', 'Benny', 'Joey Knuckles', 'Smalls', 'Frankie', 'Mookie', 'Izzy', 'Dante', 'Sully', 'Jay-Bird', 'Tommy Two-Tone'];
+
+const TAUNTS = {
+  harass: ['Yo, nice pajamas!', 'Kung Fu Theater called, they want their costume back!', 'Hey Mister Jumpsuit, you lost?', 'Gimme that wallet, karate boy!', 'This ain\'t a movie, pal!', 'Your mama dresses you funny!', 'Wax on, wax off, sucker!', 'Fuggedaboutit!', 'What, you gonna kick me? Ha!', 'Nice moves. Seen better at Coney Island!'],
+  snatch: ['Yoink!', 'Thanks for the donation, sucker!', 'Lunch money\'s mine!', 'Too slow, too slow!', 'Catch me if you can!', 'Psych!'],
+  attack: ['You picked the wrong station, chump!', 'We run Myrtle!', 'Get him!', 'Ain\'t no stunt doubles here!', 'Lights out, karate man!', 'Jump him!'],
+};
+export type Taunt = keyof typeof TAUNTS;
+export type BotEvent = { id: number; kind: 'snatch' | 'taunt'; line: string; amount?: number };
 
 /** Valorant "enemy highlight" options: [body, legs]. */
 export const ENEMY_COLORS: Record<string, [number, number]> = {
@@ -74,12 +82,18 @@ class Bot {
   huntT = 0;
   readonly name: string;
   readonly lastSeen = new THREE.Vector3();
-  private readonly capy: Capy;
+  /** Peaceful mode: time until the next pickpocket run, time left fleeing, stolen cash carried. */
+  snatchCd = 6 + Math.random() * 8;
+  fleeT = 0;
+  loot = 0;
+  tauntCd = 2 + Math.random() * 6;
+  walk = 0;
+  private readonly capy: Fighter;
 
   constructor(readonly id: number, readonly ch: Character, scene: THREE.Scene, color: [number, number], theme: Theme | null) {
     this.name = BOT_NAMES[id % BOT_NAMES.length];
     this.style = STYLES[id % STYLES.length];
-    this.capy = buildCapybara();
+    this.capy = buildFighter(thugLook(id));
     for (const [m, part] of this.capy.parts) {
       m.userData = { hitPart: part, ownerId: id } satisfies Hittable;
       this.hitboxes.push(m);
@@ -91,17 +105,27 @@ class Bot {
     scene.add(this.group);
   }
 
-  /** Themes and the enemy highlight color dress the capybara's scarf and backpack; the fur stays capybara. */
+  /** Themes texture the jacket and pants; the enemy highlight colour stays on headwear and sneakers. */
   setTheme(t: Theme | null) {
-    [[this.capy.scarf, t?.body], [this.capy.pack, t?.legs]].forEach(([mesh, map]) => {
-      const m = (mesh as THREE.Mesh).material as THREE.MeshLambertMaterial;
-      m.map = (map as THREE.Texture | undefined) ?? null;
+    for (const [m, map] of [[this.capy.jacket, t?.body], [this.capy.pants, t?.legs]] as const) {
+      m.map = map ?? null;
       m.needsUpdate = true;
-    });
+    }
   }
 
+  pose(speed: number, dt: number) {
+    this.walk += speed * dt * 2.2;
+    const a = Math.sin(this.walk) * 0.7 * Math.min(1, speed / 4);
+    this.capy.legs[0].rotation.x = a;
+    this.capy.legs[1].rotation.x = -a;
+    this.capy.arms[0].rotation.x = -a * 0.8;
+    this.capy.arms[1].rotation.x = this.shotT > 0 ? -1.6 : a * 0.8;
+    this.shotT -= dt;
+  }
+  shotT = 0;
+
   setFlash(on: boolean) {
-    for (const m of this.capy.fur) m.emissive.setHex(on ? 0x666666 : 0);
+    for (const m of this.capy.flash) m.emissive.setHex(on ? 0x666666 : 0);
   }
 
   setColor(c: [number, number]) {
@@ -119,6 +143,15 @@ export class Bots {
   color: [number, number] = ENEMY_COLORS.red;
   private theme: Theme | null = null;
   private readonly tmp = new THREE.Vector3();
+  /** Snatches and trash talk since the last update (consumed by main). */
+  readonly events: BotEvent[] = [];
+
+  private taunt(b: Bot, kind: Taunt, force = false) {
+    if (!force && b.tauntCd > 0) return;
+    b.tauntCd = 5 + Math.random() * 7;
+    const lines = TAUNTS[kind];
+    this.events.push({ id: b.id, kind: 'taunt', line: lines[(Math.random() * lines.length) | 0] });
+  }
 
   constructor(private scene: THREE.Scene, private physics: Physics, private arena: Arena, private fx: Fx) {}
 
@@ -163,7 +196,8 @@ export class Bots {
     b.seeTime = b.lostTime = b.alerted = 0;
     b.vel.set(0, 0, 0);
     b.cover = null;
-    b.peek = b.holdT = b.huntT = 0;
+    b.peek = b.holdT = b.huntT = b.fleeT = b.loot = 0;
+    b.snatchCd = 6 + Math.random() * 8;
     b.yaw = Math.random() * Math.PI * 2;
     b.waypoint.copy(this.arena.randomWaypoint());
   }
@@ -197,6 +231,11 @@ export class Bots {
     b.health -= amount;
     b.flash = 0.08;
     b.alerted = 2;
+    // Peaceful thugs bolt when hit and give up the current pickpocket run.
+    if (this.timid) {
+      b.fleeT = Math.max(b.fleeT, 4);
+      b.snatchCd = Math.max(b.snatchCd, 6);
+    }
     if (b.health > 0) return false;
     b.deaths++;
     this.respawn(b, playerPos);
@@ -222,6 +261,7 @@ export class Bots {
       toP.divideScalar(dist || 1);
       b.alerted -= dt;
       b.flash -= dt;
+      b.tauntCd -= dt;
       b.setFlash(b.flash > 0);
 
       b.losTimer -= dt;
@@ -239,6 +279,7 @@ export class Bots {
       const desired = new THREE.Vector3();
       let faceYaw: number | null = null;
       if (b.canSee && !this.timid) {
+        if (!b.engaged) this.taunt(b, 'attack');
         b.engaged = true;
         b.seeTime += dt;
         b.lostTime = 0;
@@ -280,7 +321,27 @@ export class Bots {
           // Aggressors close the distance while strafing.
           if (b.style === 'aggro' && dist > 5) desired.add(new THREE.Vector3(toP.x, 0, toP.z).normalize().multiplyScalar(3.5));
         }
-      } else if (this.timid && (b.canSee || b.alerted > 0 || dist < 12)) {
+      } else if (this.timid && player.alive && b.fleeT <= 0 && b.style !== 'hider' && (b.snatchCd -= dt) <= 0 && dist < 35) {
+        // Pickpocket run: rush the player, lift some cash, then bolt.
+        const fd = Math.hypot(pFeet.x - b.pos.x, pFeet.z - b.pos.z);
+        if (fd < 1.6) {
+          const amount = 5 + ((Math.random() * 16) | 0);
+          b.loot += amount;
+          b.fleeT = 6;
+          b.snatchCd = 10 + Math.random() * 10;
+          b.tauntCd = 0;
+          const lines = TAUNTS.snatch;
+          this.events.push({ id: b.id, kind: 'snatch', amount, line: lines[(Math.random() * lines.length) | 0] });
+        } else {
+          if (fd < 14) this.taunt(b, 'harass');
+          desired.set(pFeet.x - b.pos.x, 0, pFeet.z - b.pos.z).normalize().multiplyScalar(STRAFE_SPEED * 1.1);
+          this.avoid(b, desired);
+          this.stuckCheck(b, dt, desired);
+          faceYaw = Math.atan2(-desired.x, -desired.z);
+        }
+      } else if (this.timid && (b.fleeT > 0 || b.canSee || b.alerted > 0 || dist < 12)) {
+        b.fleeT -= dt;
+        if (dist < 10 && b.loot === 0) this.taunt(b, 'harass');
         // Threatened in peaceful mode: duck behind cover, otherwise sprint away with a sideways juke.
         if (!this.hide(b, dt, pEye, player, desired)) {
           desired.set(-toP.x - toP.z * b.strafeDir * 0.5, 0, -toP.z + toP.x * b.strafeDir * 0.5).normalize().multiplyScalar(STRAFE_SPEED);
@@ -325,6 +386,7 @@ export class Bots {
       this.physics.move(b.ch, b.vel.x * dt, -2 * dt, b.vel.z * dt);
 
       const speed = Math.hypot(b.vel.x, b.vel.z);
+      b.pose(speed, dt);
       const pd = b.pos.distanceTo(pFeet);
       if (speed > 4 && pd < 25) {
         b.stepDist += speed * dt;
@@ -350,7 +412,8 @@ export class Bots {
     let chance = cfg.hit * Math.max(0.25, 1.25 - dist / 45);
     if (player.horizontalSpeed > 3) chance *= 0.55;
     if (!player.grounded) chance *= 0.5;
-    const muzzle = new THREE.Vector3(b.pos.x - Math.sin(b.yaw) * 0.7, b.pos.y + 1.15, b.pos.z - Math.cos(b.yaw) * 0.7);
+    const muzzle = new THREE.Vector3(b.pos.x - Math.sin(b.yaw) * 0.5, b.pos.y + 1.6, b.pos.z - Math.cos(b.yaw) * 0.5);
+    b.shotT = 0.25;
     const target = pEye.clone().setY(pEye.y - 0.4);
     if (Math.random() < chance) {
       const head = Math.random() < cfg.head;
@@ -359,7 +422,7 @@ export class Bots {
       target.add(new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.3, Math.random() - 0.5).multiplyScalar(2.2));
       if (dist > 4 && Math.random() < 0.5) sfx.whiz(this.pan(b.pos, camera));
     }
-    this.fx.projectile(muzzle, target, 'bean');
+    this.fx.projectile(muzzle, target, 'bottle');
     sfx.botShot(this.pan(b.pos, camera), dist);
   }
 
