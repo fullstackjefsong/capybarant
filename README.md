@@ -38,12 +38,12 @@ Play goes fullscreen with Keyboard Lock (Chromium) so Ctrl-combos like Ctrl+W ca
 ## Features
 
 - **Weapons:** **Bean Blaster** (auto, zoom; fires kidney, edamame, black and pinto beans; head 150 / body 40 / legs 30), **Pumpkin Cannon** (3 lobbed pumpkins per load; each splats for area damage: 160 at the impact falling off to 35 at 4.5 m, blocked by walls, can hit several capybaras at once), **Eggplant** (melee, fastest run speed). Switching plays a draw flair: launchers rise and get racked, the eggplant is flipped in hand.
-- **Capybaras:** chibi, very fat, upright, each with a yuzu on its head; 5 by default (1–20 in Settings › Match). Three personalities: *aggressors* hunt you and push while shooting, *hiders* hold cover behind obstacles and peek, *patrollers* roam.
+- **Capybaras:** chibi, very fat, upright, each with a yuzu on its head; 5 by default (1–20 in Settings › Match). **Peaceful by default:** they never shoot — they run away or hide behind cover when you get close. Turn on **Attack Mode** in Settings › Match for real fights, with three personalities: *aggressors* hunt you and push while shooting, *hiders* hold cover behind obstacles and peek, *patrollers* roam.
 - **Themes:** Gray Box (default, no textures), Desert Outpost, Neon City, Arctic Base, Jungle Ruins, or Random, in Settings › Video. Walls, floors and crates get procedural textures; the capybaras' scarf and backpack take the theme texture and the enemy highlight color.
 - **Eggplant:** light bonk 50, heavy bonk 75. Damage doubles from behind or on an unaware capybara, so a heavy one = instant **SNEAKY BONK**. Eggplant kills heal +50 HP.
 - **Stealth:** running footsteps (14 m), landings (10 m) and gunfire (40 m) alert bots, which go investigate. Shift-walk and crouch are silent.
 - **Randomize:** each game generates a seeded, point-symmetric map with new palette and spawns (toggle off for the fixed Classic map).
-- **Settings:** sensitivity, scoped multiplier, invert, hold/toggle walk & crouch, key binds, full Valorant crosshair editor with profile-code import/copy, enemy highlight color, tracers, render scale, FPS, volume, mode, difficulty, bot count, match length.
+- **Settings:** sensitivity, scoped multiplier, invert, hold/toggle walk & crouch, key binds, full Valorant crosshair editor with profile-code import/copy, enemy highlight color, tracers, render scale, FPS, volume, mode, attack mode, difficulty, bot count, match length.
 - **SFX:** all synthesized: bean pops, pumpkin fwoomp + splat, eggplant bonk/boing, equip, footsteps, heartbeat, match beeps. Every knocked-out capybara cries a distinctive **"pui-pui… kyuuu~"** (pitch climbs with your streak) and vanishes in a pink poof. No music.
 - **Title:** SONG Labs splash and a red/black title screen with a fat capybara hero.
 
